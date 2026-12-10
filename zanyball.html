@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZANYBALL — Haxball Physics Engine</title>
+<style>
+:root{--bg:#090d14;--panel:#111a26;--line:#243548;--cyan:#47e5d1;--blue:#56a8ff;--red:#ff647c;--muted:#91a4b8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1b3444 0,#0b111b 48%,#070a10 100%);color:#edf6ff;font:15px/1.45 Inter,system-ui,Segoe UI,Arial,sans-serif;min-height:100vh}
+header{max-width:1200px;margin:auto;padding:25px 22px 14px;display:flex;align-items:center;justify-content:space-between;gap:15px}
+.logo{font-weight:950;letter-spacing:.16em;font-size:25px}.logo span{color:var(--cyan)}.sub{color:var(--muted);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+main{max-width:1200px;margin:auto;padding:8px 22px 34px}.topline{display:flex;justify-content:space-between;align-items:center;margin:5px 0 12px;gap:12px;flex-wrap:wrap}
+.pill{border:1px solid var(--line);background:#101a27;border-radius:999px;padding:7px 12px;color:#b9c9d8;font-size:12px;font-variant-numeric:tabular-nums}
+.scorebar{display:flex;align-items:center;justify-content:center;gap:20px;background:linear-gradient(180deg,#152333,#101925);border:1px solid #26394d;border-radius:15px;padding:12px 18px;min-width:250px;box-shadow:0 10px 35px #0005}
+.team{font-weight:800;letter-spacing:.08em;font-size:13px}.team.blue{color:var(--blue)}.team.red{color:var(--red)}.score{font-size:30px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+.arena-wrap{position:relative;border:1px solid #2b4155;border-radius:17px;overflow:hidden;background:#071b20;box-shadow:0 22px 70px #0008}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;touch-action:none}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#06111acc;backdrop-filter:blur(5px);transition:.2s;z-index:4}
+.overlay.hidden{opacity:0;pointer-events:none;display:none}
+.startcard{background:#111e2c;border:1px solid #36516a;border-radius:17px;padding:25px;text-align:center;width:min(90%,380px);box-shadow:0 15px 55px #0009}.startcard h2{margin:0 0 7px;font-size:24px}.startcard p{color:#a9bacb;margin:0 0 16px}
+.nick-box{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;text-align:left}
+.nick-box label{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--cyan)}
+.nick-input{width:100%;background:#0a1420;color:#fff;border:1px solid #395570;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600;outline:none;transition:.15s}
+.nick-input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(71,229,209,.15)}
+.nick-err{color:var(--red);font-size:12px;min-height:16px}
+button{border:0;border-radius:10px;background:var(--cyan);color:#07171a;font-weight:900;padding:11px 19px;cursor:pointer;transition:.15s}button:hover{filter:brightness(1.1);transform:translateY(-1px)}
+
+.room-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(7,14,22,0.42);backdrop-filter:blur(6px);z-index:6;padding:18px}
+.room-overlay.hidden{display:none}
+.room-card{width:min(96%,780px);background:rgba(13,23,35,0.68);border:1px solid rgba(120,175,215,0.28);border-radius:18px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,0.45)}
+.room-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.room-head h2{margin:0;font-size:18px;letter-spacing:.08em}
+.room-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.room-col{background:rgba(9,16,25,0.58);border:1px solid rgba(130,175,210,0.2);border-radius:13px;padding:12px;min-height:190px;display:flex;flex-direction:column;gap:8px}
+.col-title{font-weight:900;font-size:12px;letter-spacing:.12em;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.1);display:flex;justify-content:space-between}
+.col-title.red{color:var(--red)}.col-title.spec{color:var(--cyan)}.col-title.blue{color:var(--blue)}
+.p-item{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(25,40,58,0.65);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:6px 8px;font-size:12px}
+.p-btns{display:flex;gap:4px}
+.p-btn{padding:3px 6px;font-size:10px;border-radius:6px;background:rgba(255,255,255,0.12);color:#eef6ff;font-weight:800}
+.p-btn.r:hover{background:var(--red);color:#0b0910}
+.p-btn.s:hover{background:var(--cyan);color:#07171a}
+.p-btn.b:hover{background:var(--blue);color:#06101d}
+
+.below{display:grid;grid-template-columns:1.1fr .9fr;gap:14px;margin-top:14px}.panel{background:linear-gradient(180deg,#121d2a,#0e1722);border:1px solid var(--line);border-radius:14px;padding:16px 18px}.panel h3{margin:0 0 11px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#b9cad9}
+.keys{display:flex;gap:7px;flex-wrap:wrap}.key{min-width:34px;text-align:center;padding:7px 9px;background:#1b2b3d;border:1px solid #344b61;border-bottom-width:3px;border-radius:7px;font-weight:800;font-size:12px}.hint{color:var(--muted);font-size:12px;margin-top:10px}
+.setting{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:9px 0;color:#c9d7e4;font-size:13px}.setting input[type=range]{width:44%;accent-color:var(--cyan)}.setting input[type=checkbox]{accent-color:var(--cyan);width:17px;height:17px}
+.stat{color:var(--cyan);font-weight:800;font-variant-numeric:tabular-nums}
+footer{text-align:center;color:#64788c;font-size:11px;padding:20px}
+@media(max-width:720px){header{padding:18px 14px}.logo{font-size:20px}main{padding:5px 10px 25px}.below{grid-template-columns:1fr}.room-cols{grid-template-columns:1fr}.scorebar{padding:8px 13px}.score{font-size:24px}.team{font-size:11px}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<header>
+ <div><div class="logo">ZANY<span>BALL</span></div><div class="sub">2D football arena · Classic Physics</div></div>
+ <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+  <div class="pill" id="netHud">ODA: YEREL (ESC)</div>
+  <div class="pill" id="hzHud">HZ: 60</div>
+ </div>
+</header>
+<main>
+ <div class="topline"><div class="pill" id="goalLimitText">İlk 5 gole ulaşan kazanır</div><div class="scorebar"><span class="team blue">BLUE</span><span class="score" id="score">0 : 0</span><span class="pill" id="timer">03:00</span><span class="team red" id="redName">RED</span></div><div class="pill" id="zoomHud">ZOOM: %100</div></div>
+ <div class="arena-wrap">
+  <canvas id="game" width="960" height="540" aria-label="Zanyball oyun sahası"></canvas>
+  <div class="overlay" id="overlay">
+   <div class="startcard">
+    <h2 id="overlayTitle">Odaya Giriş</h2>
+    <p id="overlayText">Odaya bağlanmadan önce oyuncu adını belirle.</p>
+    <div class="nick-box">
+     <label for="entryNickInput">Nickname (En fazla 16 karakter)</label>
+     <input id="entryNickInput" class="nick-input" type="text" maxlength="16" placeholder="Örn: zany" autocomplete="off">
+     <div class="nick-err" id="entryNickErr"></div>
+    </div>
+    <button id="startBtn" type="button" onclick="window.__zanyStart && window.__zanyStart()">ODAYA GİR</button>
+   </div>
+  </div>
+
+  <div class="room-overlay hidden" id="roomOverlay">
+   <div class="room-card">
+    <div class="room-head">
+     <div>
+      <h2>ODA PANELİ (ESC)</h2>
+      <div class="hint" style="margin:2px 0 0">Odaya girenler otomatik SPECTATORS sütununa düşer · İsimleri takımlar arasında taşıyabilirsin</div>
+     </div>
+     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input id="nickInput" type="text" maxlength="16" placeholder="Adın..." style="background:rgba(10,18,28,0.8);color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:8px;padding:7px 10px;width:130px;font-size:12px">
+      <button id="saveNickBtn" type="button" style="padding:7px 12px;font-size:12px">KAYDET</button>
+      <button id="closeRoomBtn" type="button" style="padding:7px 12px;font-size:12px;background:rgba(255,255,255,0.16);color:#fff">KAPAT</button>
+     </div>
+    </div>
+    <div class="room-cols">
+     <div class="room-col">
+      <div class="col-title red"><span>RED</span><span id="redCount">0</span></div>
+      <div id="colRed" style="display:flex;flex-direction:column;gap:6px"></div>
+     </div>
+     <div class="room-col">
+      <div class="col-title spec"><span>SPECTATORS</span><span id="specCount">0</span></div>
+      <div id="colSpec" style="display:flex;flex-direction:column;gap:6px"></div>
+     </div>
+     <div class="room-col">
+      <div class="col-title blue"><span>BLUE</span><span id="blueCount">0</span></div>
+      <div id="colBlue" style="display:flex;flex-direction:column;gap:6px"></div>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <div class="below">
+  <section class="panel"><h3>Kontroller (Orijinal Haxball)</h3><div class="keys"><span class="key">W A S D</span><span class="key">OKLAR</span><span class="key">X / SPACE (ŞUT)</span><span class="key">C (LINE PİX)</span><span class="key">ESC (ODA PANELİ)</span></div><div class="hint">Oyunda bot yoktur · Linke giren herkes otomatik Spectators'a düşer, ESC ile RED veya BLUE takımına geçer</div></section>
+  <section class="panel"><h3>Bağlantı / Fizik ayarları</h3>
+   <label class="setting"><span>Extrapolation (Karakter Mikro-Titreşim)</span><input id="extraToggle" type="checkbox" checked></label>
+   <label class="setting"><span>Extrapolation miktarı</span><input id="extra" type="range" min="0" max="150" value="40"><b class="stat" id="extraVal">40 ms</b></label>
+  </section>
+ </div>
+</main>
+<footer>ZANYBALL · Classic 2D Physics Engine</footer>
+<script>
+(function(){
+const c=document.getElementById('game'),ctx=c.getContext('2d'),W=960,H=540;
+const $=id=>document.getElementById(id);
+const keys={};
+let running=false,paused=false,raf=0,last=0,acc=0;
+let blueScore=0,redScore=0,goalPause=0,matchDuration=180,timeLeft=180,goalLimit=5;
+
+let detectedHz = 60;
+let hzSamples = [];
+let lastSampleTime = 0;
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+function getCurrentNick(){
+ const raw = ($('nickInput').value || $('entryNickInput').value || '').trim().slice(0, 16);
+ return raw || 'PLAYER';
+}
+
+function syncNickInputs(val){
+ const clean = (val || '').trim().slice(0, 16);
+ $('entryNickInput').value = clean;
+ $('nickInput').value = clean;
+}
+
+try{
+ const saved = localStorage.getItem('zanyball_nick');
+ if(saved) syncNickInputs(saved);
+} catch {}
+
+function updateDetectedHz(now){
+ if(lastSampleTime > 0){
+  const delta = now - lastSampleTime;
+  if(delta > 2 && delta < 100){
+   const instHz = 1000 / delta;
+   hzSamples.push(instHz);
+   if(hzSamples.length > 90) hzSamples.shift();
+   const avg = hzSamples.reduce((a,b)=>a+b, 0) / hzSamples.length;
+   const commonRates = [60, 75, 100, 120, 144, 165, 180, 240, 360];
+   let nearest = Math.round(avg);
+   for(const r of commonRates){
+    if(Math.abs(avg - r) <= 4){ nearest = r; break; }
+   }
+   detectedHz = clamp(nearest, 30, 360);
+   $('hzHud').textContent = 'HZ: ' + detectedHz;
+  }
+ }
+ lastSampleTime = now;
+}
+
+const HAX = {
+ FIXED_DT: 1 / 60,
+ PLAYER_RADIUS: 15,
+ PLAYER_INV_MASS: 0.5,
+ PLAYER_BCOEF: 0.5,
+ PLAYER_DAMPING: 0.96,
+ PLAYER_ACCEL: 0.1,
+ PLAYER_KICK_ACCEL: 0.075,
+ KICK_STRENGTH: 5.2,
+ KICK_REACH: 6.0,
+ LINE_OFFSET: 3.0,
+
+ BALL_RADIUS: 10,
+ BALL_INV_MASS: 1.0,
+ BALL_BCOEF: 0.5,
+ BALL_DAMPING: 0.991,
+
+ WALL_BCOEF: 0.56,
+ WALL_FAST_BCOEF: 0.72,
+ POST_RADIUS: 6.5,
+ POST_BCOEF: 0.55
+};
+
+const cam={zoom:1, targetZoom:1, x:W/2, y:H/2};
+const field={x:60,y:45,w:840,h:450};
+const goalH=140, goalDepth=32;
+
+const posts=[
+ {x:field.x, y:H/2 - goalH/2, r:HAX.POST_RADIUS},
+ {x:field.x, y:H/2 + goalH/2, r:HAX.POST_RADIUS},
+ {x:field.x + field.w, y:H/2 - goalH/2, r:HAX.POST_RADIUS},
+ {x:field.x + field.w, y:H/2 + goalH/2, r:HAX.POST_RADIUS}
+];
+
+function createDisk(x, y, r, invMass, bCoef, damping, color){
+ return {x, y, vx:0, vy:0, r, invMass, bCoef, damping, color};
+}
+
+const player = createDisk(260, H/2, HAX.PLAYER_RADIUS, HAX.PLAYER_INV_MASS, HAX.PLAYER_BCOEF, HAX.PLAYER_DAMPING, '#56a8ff');
+player.team = 'spectators';
+player.kickHeld = false;
+player.kickTrigger = false;
+player.kickCooldown = 0;
+
+const ball = createDisk(W/2, H/2, HAX.BALL_RADIUS, HAX.BALL_INV_MASS, HAX.BALL_BCOEF, HAX.BALL_DAMPING, '#ffffff');
+ball.pixTimer = 0;
+ball.pixVx = 0;
+ball.pixVy = 0;
+ball.rocketGlow = 0;
+
+let trail=[];
+
+let ws = null;
+let myPeerId = null;
+let roster = [];
+const peers = new Map();
+
+function renderRoomColumns(){
+ const redCol = $('colRed');
+ const specCol = $('colSpec');
+ const blueCol = $('colBlue');
+ redCol.innerHTML = '';
+ specCol.innerHTML = '';
+ blueCol.innerHTML = '';
+
+ const list = roster.length ? roster : [
+  { id: 0, name: getCurrentNick(), team: player.team }
+ ];
+
+ let rCount = 0, sCount = 0, bCount = 0;
+
+ for(const item of list){
+  const row = document.createElement('div');
+  row.className = 'p-item';
+
+  const label = document.createElement('span');
+  label.textContent = item.id === myPeerId ? `${item.name} (Sen)` : item.name;
+  label.style.fontWeight = item.id === myPeerId ? '800' : '600';
+
+  const btns = document.createElement('div');
+  btns.className = 'p-btns';
+
+  const mkBtn = (txt, cls, targetTeam) => {
+   const btn = document.createElement('button');
+   btn.type = 'button';
+   btn.className = `p-btn ${cls}`;
+   btn.textContent = txt;
+   btn.addEventListener('click', () => moveMemberToTeam(item.id, targetTeam));
+   return btn;
+  };
+
+  btns.appendChild(mkBtn('RED', 'r', 'red'));
+  btns.appendChild(mkBtn('SPEC', 's', 'spectators'));
+  btns.appendChild(mkBtn('BLUE', 'b', 'blue'));
+
+  row.appendChild(label);
+  row.appendChild(btns);
+
+  if(item.team === 'red'){ redCol.appendChild(row); rCount++; }
+  else if(item.team === 'blue'){ blueCol.appendChild(row); bCount++; }
+  else { specCol.appendChild(row); sCount++; }
+ }
+
+ $('redCount').textContent = rCount;
+ $('specCount').textContent = sCount;
+ $('blueCount').textContent = bCount;
+}
+
+function moveMemberToTeam(targetId, targetTeam){
+ if(ws && ws.readyState === 1){
+  ws.send(JSON.stringify({ type: 'move_team', id: targetId, team: targetTeam }));
+ }
+ if(targetId === myPeerId || targetId === 0){
+  player.team = targetTeam;
+  if(targetTeam === 'blue'){ player.x = 260; player.y = H/2; player.vx = 0; player.vy = 0; }
+  else if(targetTeam === 'red'){ player.x = 700; player.y = H/2; player.vx = 0; player.vy = 0; }
+ }
+ renderRoomColumns();
+}
+
+function sendNickToServer(nick){
+ if(ws && ws.readyState === 1 && nick){
+  ws.send(JSON.stringify({ type: 'set_name', name: nick }));
+ }
+}
+
+function connectSocket(){
+ if(location.protocol === 'file:') return;
+ const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+ try{
+  if(ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+  ws = new WebSocket(`${proto}//${location.host}`);
+  ws.addEventListener('open', () => {
+   $('netHud').textContent = 'ODA: BAĞLI (ESC)';
+   sendNickToServer(getCurrentNick());
+  });
+  ws.addEventListener('message', (ev) => {
+   let msg;
+   try{ msg = JSON.parse(ev.data); } catch { return; }
+
+   if(msg.type === 'welcome'){
+    myPeerId = msg.id;
+    roster = msg.roster || [];
+    const me = roster.find(r => r.id === myPeerId);
+    if(me) player.team = me.team;
+    if(msg.ball){
+     ball.x = msg.ball.x; ball.y = msg.ball.y; ball.vx = msg.ball.vx; ball.vy = msg.ball.vy;
+    }
+    sendNickToServer(getCurrentNick());
+    renderRoomColumns();
+   }
+
+   if(msg.type === 'roster'){
+    roster = msg.roster || [];
+    const me = roster.find(r => r.id === myPeerId);
+    if(me) player.team = me.team;
+    renderRoomColumns();
+   }
+
+   if(msg.type === 'peer_state' && msg.id !== myPeerId){
+    peers.set(msg.id, msg);
+    if(msg.ball && player.team === 'spectators'){
+     ball.x = msg.ball.x;
+     ball.y = msg.ball.y;
+     ball.vx = msg.ball.vx;
+     ball.vy = msg.ball.vy;
+    }
+   }
+  });
+  ws.addEventListener('close', () => {
+   $('netHud').textContent = 'ODA: YEREL (ESC)';
+  });
+ } catch {}
+}
+
+function updateTimer(){
+ const el=$('timer');
+ if(matchDuration===0){el.textContent='∞';return;}
+ const s=Math.max(0,Math.ceil(timeLeft));
+ el.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+}
+
+function finishMatch(){
+ running=false;paused=false;
+ $('overlayTitle').textContent=blueScore===redScore?'BERABERE':(blueScore>redScore?'BLUE KAZANDI':'RED KAZANDI');
+ $('overlayText').textContent='Maç bitti · Skor: '+blueScore+' : '+redScore;
+ $('startBtn').textContent='YENİDEN OYNA';
+ $('overlay').classList.remove('hidden');
+}
+
+function resetPositions(){
+ player.x = player.team === 'red' ? 700 : 260;
+ player.y = H/2; player.vx=0; player.vy=0; player.kickHeld=false; player.kickTrigger=false; player.kickCooldown=0;
+ ball.x=W/2; ball.y=H/2; ball.vx=0; ball.vy=0; ball.pixTimer=0; ball.rocketGlow=0;
+ trail=[];
+}
+
+function checkGoal(){
+ const inGoalY = ball.y > H/2 - goalH/2 && ball.y < H/2 + goalH/2;
+ if(!inGoalY) return;
+ if(ball.x + ball.r < field.x){
+  redScore++;
+  onGoal();
+ } else if(ball.x - ball.r > field.x + field.w){
+  blueScore++;
+  onGoal();
+ }
+}
+
+function onGoal(){
+ $('score').textContent=blueScore+' : '+redScore;
+ resetPositions();
+ goalPause = 65;
+ if(goalLimit>0&&(blueScore>=goalLimit||redScore>=goalLimit)){
+  finishMatch();
+ }
+}
+
+function resolveDiskCollision(d1, d2){
+ const dx = d2.x - d1.x;
+ const dy = d2.y - d1.y;
+ const distSq = dx*dx + dy*dy;
+ const minDist = d1.r + d2.r;
+
+ if(distSq > 0 && distSq < minDist * minDist){
+  const dist = Math.sqrt(distSq);
+  const nx = dx / dist;
+  const ny = dy / dist;
+  const invMassSum = d1.invMass + d2.invMass;
+  if(invMassSum <= 0) return;
+
+  const overlap = (minDist - dist) / invMassSum;
+  d1.x -= nx * overlap * d1.invMass;
+  d1.y -= ny * overlap * d1.invMass;
+  d2.x += nx * overlap * d2.invMass;
+  d2.y += ny * overlap * d2.invMass;
+
+  const rvx = d2.vx - d1.vx;
+  const rvy = d2.vy - d1.vy;
+  const vn = rvx * nx + rvy * ny;
+
+  if(vn < 0){
+   const bCoef = d1.bCoef * d2.bCoef;
+   const impulse = -(1 + bCoef) * vn / invMassSum;
+   d1.vx -= impulse * d1.invMass * nx;
+   d1.vy -= impulse * d1.invMass * ny;
+   d2.vx += impulse * d2.invMass * nx;
+   d2.vy += impulse * d2.invMass * ny;
+  }
+ }
+}
+
+function isBallNearWall(bObj){
+ const zone = 24;
+ return (
+  bObj.y - bObj.r < field.y + zone ||
+  bObj.y + bObj.r > field.y + field.h - zone ||
+  bObj.x - bObj.r < field.x + zone ||
+  bObj.x + bObj.r > field.x + field.w - zone
+ );
+}
+
+function resolveWalls(bObj, pList){
+ const topGoalY = H/2 - goalH/2;
+ const botGoalY = H/2 + goalH/2;
+ const inGoalMouth = (bObj.y > topGoalY && bObj.y < botGoalY);
+ const wallBounce = isBallNearWall(bObj) ? HAX.WALL_FAST_BCOEF : HAX.WALL_BCOEF;
+
+ if(bObj.y - bObj.r < field.y){
+  bObj.y = field.y + bObj.r;
+  if(bObj.vy < 0) bObj.vy = -bObj.vy * wallBounce;
+ }
+ if(bObj.y + bObj.r > field.y + field.h){
+  bObj.y = field.y + field.h - bObj.r;
+  if(bObj.vy > 0) bObj.vy = -bObj.vy * wallBounce;
+ }
+
+ if(!inGoalMouth){
+  if(bObj.x - bObj.r < field.x && bObj.x > field.x - goalDepth){
+   bObj.x = field.x + bObj.r;
+   if(bObj.vx < 0) bObj.vx = -bObj.vx * wallBounce;
+  }
+ } else if(bObj.x < field.x){
+  if(bObj.y - bObj.r < topGoalY){ bObj.y = topGoalY + bObj.r; if(bObj.vy<0) bObj.vy = -bObj.vy * 0.35; }
+  if(bObj.y + bObj.r > botGoalY){ bObj.y = botGoalY - bObj.r; if(bObj.vy>0) bObj.vy = -bObj.vy * 0.35; }
+  if(bObj.x - bObj.r < field.x - goalDepth){ bObj.x = field.x - goalDepth + bObj.r; if(bObj.vx<0) bObj.vx = -bObj.vx * 0.35; }
+ }
+
+ if(!inGoalMouth){
+  if(bObj.x + bObj.r > field.x + field.w && bObj.x < field.x + field.w + goalDepth){
+   bObj.x = field.x + field.w - bObj.r;
+   if(bObj.vx > 0) bObj.vx = -bObj.vx * wallBounce;
+  }
+ } else if(bObj.x > field.x + field.w){
+  if(bObj.y - bObj.r < topGoalY){ bObj.y = topGoalY + bObj.r; if(bObj.vy<0) bObj.vy = -bObj.vy * 0.35; }
+  if(bObj.y + bObj.r > botGoalY){ bObj.y = botGoalY - bObj.r; if(bObj.vy>0) bObj.vy = -bObj.vy * 0.35; }
+  if(bObj.x + bObj.r > field.x + field.w + goalDepth){ bObj.x = field.x + field.w + goalDepth - bObj.r; if(bObj.vx>0) bObj.vx = -bObj.vx * 0.35; }
+ }
+
+ for(const post of posts){
+  const staticPost = {x:post.x, y:post.y, vx:0, vy:0, r:post.r, invMass:0, bCoef:HAX.POST_BCOEF};
+  resolveDiskCollision(staticPost, bObj);
+  for(const p of pList) resolveDiskCollision(staticPost, p);
+ }
+
+ const outerPad = 24;
+ for(const p of pList){
+  if(p.x - p.r < field.x - outerPad){ p.x = field.x - outerPad + p.r; if(p.vx<0) p.vx = 0; }
+  if(p.x + p.r > field.x + field.w + outerPad){ p.x = field.x + field.w + outerPad - p.r; if(p.vx>0) p.vx = 0; }
+  if(p.y - p.r < field.y - outerPad){ p.y = field.y - outerPad + p.r; if(p.vy<0) p.vy = 0; }
+  if(p.y + p.r > field.y + field.h + outerPad){ p.y = field.y + field.h + outerPad - p.r; if(p.vy>0) p.vy = 0; }
+ }
+}
+
+function isBallInsidePlayerLine(p, bObj){
+ const dist = Math.hypot(bObj.x - p.x, bObj.y - p.y);
+ const lineReach = p.r + HAX.LINE_OFFSET + bObj.r + 3.5;
+ return dist <= lineReach;
+}
+
+function triggerPixFake(p, bObj){
+ if(!$('extraToggle').checked) return;
+ if(!isBallInsidePlayerLine(p, bObj)) return;
+
+ const dx = bObj.x - p.x;
+ const dy = bObj.y - p.y;
+ const d = Math.hypot(dx, dy);
+ const nx = d > 0.001 ? dx / d : 1;
+ const ny = d > 0.001 ? dy / d : 0;
+
+ bObj.pixTimer = 9;
+ bObj.pixVx = nx * 13;
+ bObj.pixVy = ny * 13;
+}
+
+function processKick(p, bObj){
+ if(p.kickCooldown > 0) p.kickCooldown--;
+
+ if((p.kickTrigger || p.kickHeld) && p.kickCooldown <= 0){
+  const dx = bObj.x - p.x;
+  const dy = bObj.y - p.y;
+  const dist = Math.hypot(dx, dy);
+  const maxReach = p.r + bObj.r + HAX.KICK_REACH;
+
+  if(dist <= maxReach){
+   const nx = dist > 0.0001 ? dx / dist : 1;
+   const ny = dist > 0.0001 ? dy / dist : 0;
+
+   const preSpeed = Math.hypot(bObj.vx, bObj.vy);
+   const wallBoost = isBallNearWall(bObj) ? 1.15 : 1.0;
+
+   bObj.vx += nx * HAX.KICK_STRENGTH * wallBoost * bObj.invMass;
+   bObj.vy += ny * HAX.KICK_STRENGTH * wallBoost * bObj.invMass;
+
+   const postSpeed = Math.hypot(bObj.vx, bObj.vy);
+   if(postSpeed > 6.4 && (preSpeed > 1.5 || isBallNearWall(bObj))){
+    bObj.rocketGlow = 26;
+   }
+   bObj.pixTimer = 0;
+
+   p.kickTrigger = false;
+   p.kickCooldown = isBallNearWall(bObj) ? 3 : 6;
+  }
+ }
+}
+
+function stepPhysicsTick(pObj, bObj){
+ const isSpectator = pObj.team === 'spectators';
+
+ if(!isSpectator){
+  let ix = (keys.d||keys.arrowright?1:0) - (keys.a||keys.arrowleft?1:0);
+  let iy = (keys.s||keys.arrowdown?1:0) - (keys.w||keys.arrowup?1:0);
+  if(ix !== 0 && iy !== 0){ const inv = 0.70710678; ix *= inv; iy *= inv; }
+
+  const pAccel = pObj.kickHeld ? HAX.PLAYER_KICK_ACCEL : HAX.PLAYER_ACCEL;
+  pObj.vx = (pObj.vx + ix * pAccel) * pObj.damping;
+  pObj.vy = (pObj.vy + iy * pAccel) * pObj.damping;
+  pObj.x += pObj.vx;
+  pObj.y += pObj.vy;
+
+  bObj.vx *= bObj.damping;
+  bObj.vy *= bObj.damping;
+  bObj.x += bObj.vx;
+  bObj.y += bObj.vy;
+
+  processKick(pObj, bObj);
+
+  for(let iter=0; iter<8; iter++){
+   resolveDiskCollision(pObj, bObj);
+   resolveWalls(bObj, [pObj]);
+  }
+ } else {
+  let sx = (keys.d||keys.arrowright?1:0) - (keys.a||keys.arrowleft?1:0);
+  let sy = (keys.s||keys.arrowdown?1:0) - (keys.w||keys.arrowup?1:0);
+  cam.x = clamp(cam.x + sx * 6, W/2 - 140, W/2 + 140);
+  cam.y = clamp(cam.y + sy * 6, H/2 - 90, H/2 + 90);
+ }
+
+ if(ws && ws.readyState === 1){
+  ws.send(JSON.stringify({
+   type: 'state',
+   x: pObj.x,
+   y: pObj.y,
+   vx: pObj.vx,
+   vy: pObj.vy,
+   kickHeld: pObj.kickHeld,
+   kickTrigger: pObj.kickTrigger,
+   ball: !isSpectator ? { x: bObj.x, y: bObj.y, vx: bObj.vx, vy: bObj.vy } : null
+  }));
+ }
+}
+
+function updateFixedTick(){
+ if(matchDuration > 0){
+  timeLeft = Math.max(0, timeLeft - HAX.FIXED_DT);
+  updateTimer();
+  if(timeLeft <= 0){ finishMatch(); return; }
+ }
+ if(goalPause > 0){ goalPause--; return; }
+ if(ball.pixTimer > 0) ball.pixTimer--;
+ if(ball.rocketGlow > 0) ball.rocketGlow--;
+
+ stepPhysicsTick(player, ball);
+
+ if(player.team !== 'spectators'){
+  cam.zoom += (cam.targetZoom - cam.zoom) * 0.14;
+  const focusX = ball.x * 0.72 + player.x * 0.28;
+  const focusY = ball.y * 0.72 + player.y * 0.28;
+  const targetCamX = cam.zoom > 1.01 ? focusX : W / 2;
+  const targetCamY = cam.zoom > 1.01 ? focusY : H / 2;
+  cam.x += (targetCamX - cam.x) * 0.12;
+  cam.y += (targetCamY - cam.y) * 0.12;
+ }
+
+ trail.push({x:ball.x, y:ball.y, rocket: ball.rocketGlow > 0});
+ if(trail.length > 10) trail.shift();
+
+ if(player.team !== 'spectators') checkGoal();
+}
+
+function circle(x,y,r,fill,stroke,lineW=2){
+ ctx.beginPath();
+ ctx.arc(x,y,r,0,Math.PI*2);
+ if(fill){ctx.fillStyle=fill;ctx.fill();}
+ if(stroke){ctx.lineWidth=lineW;ctx.strokeStyle=stroke;ctx.stroke();}
+}
+
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='#082322';
+ ctx.fillRect(0,0,W,H);
+
+ ctx.save();
+ ctx.translate(W/2, H/2);
+ ctx.scale(cam.zoom, cam.zoom);
+ ctx.translate(-cam.x, -cam.y);
+
+ ctx.fillStyle='#092b29';
+ ctx.fillRect(field.x - 24, field.y - 24, field.w + 48, field.h + 48);
+
+ let g=ctx.createLinearGradient(0,0,0,H);
+ g.addColorStop(0,'#0e413c');g.addColorStop(1,'#0a3130');
+ ctx.fillStyle=g;ctx.fillRect(field.x,field.y,field.w,field.h);
+
+ for(let i=0;i<8;i++){
+  ctx.fillStyle=i%2?'#ffffff06':'#00000009';
+  ctx.fillRect(field.x+i*field.w/8,field.y,field.w/8,field.h);
+ }
+
+ ctx.strokeStyle='#c7fff085';ctx.lineWidth=2.5;
+ ctx.strokeRect(field.x,field.y,field.w,field.h);
+ ctx.beginPath();ctx.moveTo(W/2,field.y);ctx.lineTo(W/2,field.y+field.h);ctx.stroke();
+ ctx.beginPath();ctx.arc(W/2,H/2,70,0,Math.PI*2);ctx.stroke();
+ circle(W/2,H/2,3.5,'#d8fff0');
+
+ ctx.strokeRect(field.x, H/2-110,110,220);
+ ctx.strokeRect(field.x+field.w-110,H/2-110,110,220);
+
+ ctx.fillStyle='#56a8ff22';
+ ctx.fillRect(field.x-goalDepth,H/2-goalH/2,goalDepth,goalH);
+ ctx.strokeStyle='#56a8ff99';ctx.lineWidth=2;
+ ctx.strokeRect(field.x-goalDepth,H/2-goalH/2,goalDepth,goalH);
+
+ ctx.fillStyle='#ff647c22';
+ ctx.fillRect(field.x+field.w,H/2-goalH/2,goalDepth,goalH);
+ ctx.strokeStyle='#ff647c99';ctx.strokeRect(field.x+field.w,H/2-goalH/2,goalDepth,goalH);
+
+ const extraActive = $('extraToggle').checked && running && !paused;
+ const extraMs = extraActive ? +$('extra').value : 0;
+
+ let renderBallX = ball.x;
+ let renderBallY = ball.y;
+ if(extraActive && ball.pixTimer > 0){
+  const progress = Math.sin((ball.pixTimer / 9) * Math.PI);
+  renderBallX += ball.pixVx * progress;
+  renderBallY += ball.pixVy * progress;
+ }
+
+ trail.forEach((t,i)=>{
+  const ratio = i/trail.length;
+  const col = t.rocket ? `rgba(71, 229, 209, ${ratio*0.42})` : `rgba(246, 255, 255, ${ratio*0.12})`;
+  circle(t.x, t.y, ball.r * (t.rocket ? ratio*0.85 : ratio*0.5), col);
+ });
+
+ let jitterX = 0, jitterY = 0;
+ if(extraActive && extraMs > 0){
+  const amp = (extraMs / 150) * 1.65;
+  jitterX = (Math.random() - 0.5) * 2 * amp;
+  jitterY = (Math.random() - 0.5) * 2 * amp;
+ }
+
+ const activePeers = Array.from(peers.values()).filter(pr => pr.team === 'red' || pr.team === 'blue');
+ const renderEntities = [];
+
+ if(player.team === 'red' || player.team === 'blue'){
+  renderEntities.push({
+   x: player.x + jitterX,
+   y: player.y + jitterY,
+   r: player.r,
+   color: player.team === 'red' ? '#ff647c' : '#56a8ff',
+   kickHeld: player.kickHeld,
+   name: getCurrentNick()
+  });
+ }
+
+ for(const pr of activePeers){
+  renderEntities.push({
+   x: pr.x,
+   y: pr.y,
+   r: HAX.PLAYER_RADIUS,
+   color: pr.team === 'red' ? '#ff647c' : '#56a8ff',
+   kickHeld: pr.kickHeld,
+   name: pr.name || 'PLAYER'
+  });
+ }
+
+ for(const p of renderEntities){
+  ctx.beginPath();
+  ctx.ellipse(p.x+1.5, p.y+5, p.r, p.r*0.58, 0, 0, Math.PI*2);
+  ctx.fillStyle='#00131377';
+  ctx.fill();
+
+  circle(p.x, p.y, p.r, p.color, '#071318', 1.6);
+
+  const ringColor = p.kickHeld ? '#ffffff' : 'rgba(234, 255, 255, 0.38)';
+  const ringWidth = p.kickHeld ? 2.2 : 1.0;
+  circle(p.x, p.y, p.r + HAX.LINE_OFFSET, null, ringColor, ringWidth);
+
+  ctx.fillStyle='#e8fff5';
+  ctx.font='bold 11px system-ui';
+  ctx.textAlign='center';
+  ctx.fillText(p.name, p.x, p.y - 24);
+ }
+
+ const isRocket = ball.rocketGlow > 0;
+ circle(renderBallX, renderBallY, ball.r, isRocket ? '#c8fff8' : '#ffffff', isRocket ? '#47e5d1' : '#09151a', isRocket ? 2.2 : 1.8);
+
+ for(const post of posts){
+  circle(post.x, post.y, post.r, '#ffffff', '#09151a', 2);
+ }
+
+ ctx.restore();
+
+ if(player.team === 'spectators' && running){
+  ctx.fillStyle='#47e5d1cc';
+  ctx.font='bold 12px system-ui';
+  ctx.textAlign='center';
+  ctx.fillText('SPECTATOR MODU · Takıma geçmek için ESC bas',W/2,24);
+ }
+
+ if(!running||paused){
+  ctx.fillStyle='#e9ffff99';
+  ctx.font='bold 13px system-ui';
+  ctx.textAlign='center';
+  ctx.fillText(paused?'DURAKLATILDI':'ZANYBALL',W/2,H-13);
+ }
+}
+
+function loop(t){
+ if(!running) return;
+ updateDetectedHz(t);
+ const frameDt = Math.min((t - last) / 1000, 0.05);
+ last = t;
+ if(!paused){
+  acc += frameDt;
+  let safety = 0;
+  while(acc >= HAX.FIXED_DT && safety < 16){
+   updateFixedTick();
+   acc -= HAX.FIXED_DT;
+   safety++;
+   if(!running) break;
+  }
+ }
+ draw();
+ raf = requestAnimationFrame(loop);
+}
+
+function start(){
+ const chosenNick = ($('entryNickInput').value || '').trim().slice(0, 16);
+ if(!chosenNick){
+  $('entryNickErr').textContent = 'Lütfen odaya girmeden önce bir nickname yaz.';
+  $('entryNickInput').focus();
+  return;
+ }
+ $('entryNickErr').textContent = '';
+ syncNickInputs(chosenNick);
+ try{ localStorage.setItem('zanyball_nick', chosenNick); } catch {}
+
+ blueScore=0; redScore=0; timeLeft=matchDuration; acc=0; hzSamples=[]; lastSampleTime=0;
+ $('score').textContent='0 : 0';
+ $('goalLimitText').textContent = goalLimit > 0 ? `İlk ${goalLimit} gole ulaşan kazanır` : 'Sınırsız gol modu';
+ updateTimer();
+ resetPositions();
+ paused=false; running=true;
+ $('overlay').classList.add('hidden');
+ connectSocket();
+ sendNickToServer(chosenNick);
+ renderRoomColumns();
+ last=performance.now();
+ cancelAnimationFrame(raf);
+ raf=requestAnimationFrame(loop);
+}
+
+window.__zanyStart = start;
+
+function setZoom(z){
+ cam.targetZoom = clamp(z, 0.8, 1.75);
+ $('zoomHud').textContent = 'ZOOM: %' + Math.round(cam.targetZoom * 100);
+}
+
+$('startBtn').addEventListener('click',start);
+$('entryNickInput').addEventListener('input', e => {
+ $('entryNickErr').textContent = '';
+ $('nickInput').value = e.target.value;
+});
+$('entryNickInput').addEventListener('keydown', e => {
+ if(e.key === 'Enter'){
+  e.preventDefault();
+  start();
+ }
+});
+$('extra').addEventListener('input',e=>$('extraVal').textContent=e.target.value+' ms');
+
+function toggleRoomPanel(forceOpen){
+ const el = $('roomOverlay');
+ const open = typeof forceOpen === 'boolean' ? forceOpen : el.classList.contains('hidden');
+ if(open){
+  renderRoomColumns();
+  el.classList.remove('hidden');
+ } else {
+  el.classList.add('hidden');
+ }
+}
+
+$('closeRoomBtn').addEventListener('click', () => toggleRoomPanel(false));
+$('saveNickBtn').addEventListener('click', () => {
+ const clean = ($('nickInput').value || '').trim().slice(0,16);
+ if(!clean) return;
+ syncNickInputs(clean);
+ try{ localStorage.setItem('zanyball_nick', clean); } catch {}
+ sendNickToServer(clean);
+ renderRoomColumns();
+});
+
+window.addEventListener('keydown',e=>{
+ let k=e.key.toLowerCase();
+ if(k==='escape'){
+  e.preventDefault();
+  if(!$('overlay').classList.contains('hidden')) return;
+  toggleRoomPanel();
+  return;
+ }
+ if(!$('overlay').classList.contains('hidden')) return;
+ if(!$('roomOverlay').classList.contains('hidden')) return;
+
+ if(k==='1'){ setZoom(cam.targetZoom - 0.15); return; }
+ if(k==='5'){ setZoom(cam.targetZoom + 0.15); return; }
+
+ if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+
+ if((k==='x' || k===' ') && !keys[k]){
+  player.kickHeld = true;
+  player.kickTrigger = true;
+  if(running && !paused && goalPause<=0 && isBallInsidePlayerLine(player, ball) && Math.hypot(ball.x - player.x, ball.y - player.y) > player.r + ball.r + HAX.KICK_REACH){
+   triggerPixFake(player, ball);
+  }
+ }
+
+ if(k==='c' && !keys[k] && running && !paused && goalPause<=0){
+  triggerPixFake(player, ball);
+ }
+
+ keys[k]=true;
+ if(k==='p'&&running){
+  paused=!paused;
+  if(!paused){last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
+  draw();
+ }
+});
+
+window.addEventListener('keyup',e=>{
+ let k=e.key.toLowerCase();
+ keys[k]=false;
+ if(k==='x' || k===' '){
+  player.kickHeld = false;
+  player.kickTrigger = false;
+ }
+});
+
+window.addEventListener('blur',()=>{
+ for(const k in keys) keys[k]=false;
+ player.kickHeld = false;
+ player.kickTrigger = false;
+});
+
+updateTimer();
+renderRoomColumns();
+draw();
+})();
+</script>
+</body>
+</html>
